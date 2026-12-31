@@ -1,0 +1,449 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Security Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'ak@transportsystemsgroup.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalId(id) {
+      return id is string && (id == '' || isValidId(id));
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 3 && code.size() <= 40 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidWorkType(t) {
+      return t in [
+        'project',
+        'subproject',
+        'task',
+        'subtask',
+        'activity',
+        'note',
+        'instruction',
+        'decision',
+        'meeting',
+        'documentation',
+        'document',
+        'report',
+        'issue',
+        'followup',
+        'deadline',
+        'communication'
+      ];
+    }
+
+    function isValidStatus(s) {
+      return s in ['pending', 'in_progress', 'completed', 'blocked', 'archived'];
+    }
+
+    function isValidPriority(p) {
+      return p in ['low', 'medium', 'high', 'critical'];
+    }
+
+    function isValidSourceModule(m) {
+      return m in [
+        'manual',
+        'daily_audit',
+        'dot_audit',
+        'disconnects',
+        'driver_docs',
+        'hos_review',
+        'pc_status',
+        'local_profiles',
+        'team_chat'
+      ];
+    }
+
+    function isValidChangeType(c) {
+      return c in [
+        'created',
+        'updated',
+        'status_changed',
+        'archived',
+        'unarchived',
+        'soft_deleted',
+        'restored',
+        'version_restored',
+        'attachment_updated',
+        'linked'
+      ];
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // ---------- Entity Validation Blueprints (Anti-Update-Gap) ----------
+    function isValidWorkItem(data) {
+      return isValidCode(data.code)
+        && isValidWorkType(data.type)
+        && isValidStatus(data.status)
+        && isValidPriority(data.priority)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.summary is string && data.summary.size() <= 2000
+        && data.body is string && data.body.size() <= 30000
+        && data.category is string && data.category.size() <= 100
+        && isValidStringList(data.tags, 10)
+        && isOptionalId(data.projectId)
+        && isOptionalId(data.parentId)
+        && isValidStringList(data.relatedIds, 20)
+        && isValidSourceModule(data.sourceModule)
+        && data.sourceRef is string && data.sourceRef.size() <= 200
+        && data.startedAt is string && data.startedAt.size() <= 32
+        && data.dueDate is string && data.dueDate.size() <= 32
+        && data.completedAt is string && data.completedAt.size() <= 32
+        && data.fileName is string && data.fileName.size() <= 240
+        && data.fileMimeType is string && data.fileMimeType.size() <= 120
+        && data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 52428800
+        && data.fileStoragePath is string && data.fileStoragePath.size() <= 400
+        && data.fileDownloadUrl is string && data.fileDownloadUrl.size() <= 1500
+        && data.version is number && data.version >= 1
+        && data.isArchived is bool
+        && data.isDeleted is bool
+        && isValidId(data.ownerId)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasExactWorkItemKeys(data) {
+      let keys = [
+        'code',
+        'type',
+        'status',
+        'priority',
+        'title',
+        'summary',
+        'body',
+        'category',
+        'tags',
+        'projectId',
+        'parentId',
+        'relatedIds',
+        'sourceModule',
+        'sourceRef',
+        'startedAt',
+        'dueDate',
+        'completedAt',
+        'fileName',
+        'fileMimeType',
+        'fileSize',
+        'fileStoragePath',
+        'fileDownloadUrl',
+        'version',
+        'isArchived',
+        'isDeleted',
+        'ownerId',
+        'createdByEmail',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys);
+    }
+
+    function isValidWorkVersion(data) {
+      let keys = [
+        'itemId',
+        'version',
+        'changeType',
+        'changeSummary',
+        'changedFields',
+        'snapshotTitle',
+        'snapshotSummary',
+        'snapshotBody',
+        'snapshotStatus',
+        'snapshotPriority',
+        'snapshotCategory',
+        'snapshotTags',
+        'snapshotProjectId',
+        'snapshotParentId',
+        'snapshotDueDate',
+        'ownerId',
+        'createdByEmail',
+        'createdAt'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys)
+        && isValidId(data.itemId)
+        && data.version is number && data.version >= 1
+        && isValidChangeType(data.changeType)
+        && data.changeSummary is string && data.changeSummary.size() <= 400
+        && isValidStringList(data.changedFields, 20)
+        && data.snapshotTitle is string && data.snapshotTitle.size() <= 240
+        && data.snapshotSummary is string && data.snapshotSummary.size() <= 2000
+        && data.snapshotBody is string && data.snapshotBody.size() <= 30000
+        && isValidStatus(data.snapshotStatus)
+        && isValidPriority(data.snapshotPriority)
+        && data.snapshotCategory is string && data.snapshotCategory.size() <= 100
+        && isValidStringList(data.snapshotTags, 10)
+        && isOptionalId(data.snapshotProjectId)
+        && isOptionalId(data.snapshotParentId)
+        && data.snapshotDueDate is string && data.snapshotDueDate.size() <= 32
+        && isValidId(data.ownerId)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkTimelineEvent(data) {
+      let keys = [
+        'itemId',
+        'itemCode',
+        'itemType',
+        'itemTitle',
+        'projectId',
+        'eventType',
+        'eventSummary',
+        'version',
+        'eventDate',
+        'ownerId',
+        'createdByEmail',
+        'createdAt'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys)
+        && isValidId(data.itemId)
+        && isValidCode(data.itemCode)
+        && isValidWorkType(data.itemType)
+        && data.itemTitle is string && data.itemTitle.size() <= 240
+        && isOptionalId(data.projectId)
+        && isValidChangeType(data.eventType)
+        && data.eventSummary is string && data.eventSummary.size() <= 400
+        && data.version is number && data.version >= 1
+        && data.eventDate is string && data.eventDate.size() <= 32
+        && isValidId(data.ownerId)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkBackup(data) {
+      let keys = [
+        'label',
+        'triggerType',
+        'recordCount',
+        'activeCount',
+        'archivedCount',
+        'deletedCount',
+        'backupDate',
+        'storagePath',
+        'notes',
+        'ownerId',
+        'createdByEmail',
+        'createdAt'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 180
+        && data.triggerType in ['manual', 'auto_daily', 'pre_restore']
+        && data.recordCount is number && data.recordCount >= 0
+        && data.activeCount is number && data.activeCount >= 0
+        && data.archivedCount is number && data.archivedCount >= 0
+        && data.deletedCount is number && data.deletedCount >= 0
+        && data.backupDate is string && data.backupDate.size() <= 32
+        && data.storagePath is string && data.storagePath.size() <= 400
+        && data.notes is string && data.notes.size() <= 500
+        && isValidId(data.ownerId)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkAiSummary(data) {
+      let keys = [
+        'scope',
+        'scopeRef',
+        'title',
+        'content',
+        'recordCount',
+        'ownerId',
+        'createdByEmail',
+        'createdAt'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys)
+        && data.scope in ['daily', 'weekly', 'project', 'custom']
+        && data.scopeRef is string && data.scopeRef.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.content is string && data.content.size() <= 15000
+        && data.recordCount is number && data.recordCount >= 0
+        && isValidId(data.ownerId)
+        && data.createdByEmail is string && data.createdByEmail.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Centralized Work Items ----------
+    match /work_items/{itemId} {
+      allow get: if isVerified() && isValidId(itemId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(itemId)
+        && hasExactWorkItemKeys(incoming())
+        && isValidWorkItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().version == 1
+        && incoming().isDeleted == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(itemId)
+        && isValidWorkItem(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().code == existing().code
+        && incoming().sourceModule == existing().sourceModule
+        && incoming().sourceRef == existing().sourceRef
+        && incoming().createdByEmail == existing().createdByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().version == existing().version + 1
+        && (
+          // Action 1: Edit details / content / relationships / dates
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'type',
+            'status',
+            'priority',
+            'title',
+            'summary',
+            'body',
+            'category',
+            'tags',
+            'projectId',
+            'parentId',
+            'relatedIds',
+            'startedAt',
+            'dueDate',
+            'completedAt',
+            'version',
+            'updatedAt'
+          ])
+          // Action 2: Attach or update uploaded document metadata
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'fileName',
+            'fileMimeType',
+            'fileSize',
+            'fileStoragePath',
+            'fileDownloadUrl',
+            'version',
+            'updatedAt'
+          ])
+          // Action 3: Archive / unarchive record
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'isArchived',
+            'status',
+            'version',
+            'updatedAt'
+          ])
+          // Action 4: Soft delete / recover record
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'isDeleted',
+            'version',
+            'updatedAt'
+          ])
+        );
+
+      // Permanent archive: forbid hard deletion from client SDK
+      allow delete: if false;
+
+      // ---------- Immutable Version History Subcollection ----------
+      match /versions/{versionId} {
+        allow get: if isVerified()
+          && isValidId(itemId)
+          && isValidId(versionId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+
+        allow list: if isVerified()
+          && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(itemId)
+          && isValidId(versionId)
+          && isValidWorkVersion(incoming())
+          && incoming().itemId == itemId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/work_items/$(itemId))
+          && (
+            getAfter(/databases/$(database)/documents/work_items/$(itemId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- Immutable Global Chronological Timeline ----------
+    match /work_timeline/{eventId} {
+      allow get: if isVerified() && isValidId(eventId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(eventId)
+        && isValidWorkTimelineEvent(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/work_items/$(incoming().itemId))
+        && (
+          getAfter(/databases/$(database)/documents/work_items/$(incoming().itemId)).data.ownerId == request.auth.uid
+          || isAdmin()
+        );
+
+      allow update, delete: if false;
+    }
+
+    // ---------- Backup Logs Catalog ----------
+    match /work_backups/{backupId} {
+      allow get: if isVerified() && isValidId(backupId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(backupId)
+        && isValidWorkBackup(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // ---------- AI-Generated Summaries (User-Approved Archive Records) ----------
+    match /work_ai_summaries/{summaryId} {
+      allow get: if isVerified() && isValidId(summaryId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(summaryId)
+        && isValidWorkAiSummary(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

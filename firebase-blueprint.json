@@ -1,0 +1,543 @@
+{
+  "entities": {
+    "WorkItem": {
+      "title": "WorkItem",
+      "description": "Centralized permanent digital work archive record supporting projects, subprojects, tasks, subtasks, activities, notes, instructions, decisions, meetings, technical documentation, uploaded documents, reports, issues/solutions, follow-ups, deadlines, and communications.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique human-readable work record ID (e.g. WRK-2026-0001)."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "project",
+            "subproject",
+            "task",
+            "subtask",
+            "activity",
+            "note",
+            "instruction",
+            "decision",
+            "meeting",
+            "documentation",
+            "document",
+            "report",
+            "issue",
+            "followup",
+            "deadline",
+            "communication"
+          ],
+          "description": "Work record classification type."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "completed", "blocked", "archived"],
+          "description": "Current workflow state."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"],
+          "description": "Record priority level."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Short record title."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Concise summary of the work item or AI-suggested summary approved by user."
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 30000,
+          "description": "Full notes, instructions, documentation, meeting minutes, or resolution details."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Functional work category (e.g. Safety, DOT Audit, ELD, Operations, Admin)."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 searchable tags."
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional root project document ID for automatic hierarchical rollup."
+        },
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional direct parent record ID (project, subproject, task, or activity)."
+        },
+        "relatedIds": {
+          "type": "array",
+          "description": "Up to 20 related record document IDs."
+        },
+        "sourceModule": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "daily_audit",
+            "dot_audit",
+            "disconnects",
+            "driver_docs",
+            "hos_review",
+            "pc_status",
+            "local_profiles",
+            "team_chat"
+          ],
+          "description": "Origin module within the portal."
+        },
+        "sourceRef": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Idempotent external/portal reference key to prevent duplicate imports."
+        },
+        "startedAt": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Work start date (YYYY-MM-DD or empty string)."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Deadline date (YYYY-MM-DD or empty string)."
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Completion date (YYYY-MM-DD or empty string)."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional attached file name."
+        },
+        "fileMimeType": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional attached file MIME type."
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Optional attached file size in bytes."
+        },
+        "fileStoragePath": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional Firebase Storage path for uploaded attachment."
+        },
+        "fileDownloadUrl": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Optional download URL for uploaded attachment."
+        },
+        "version": {
+          "type": "number",
+          "description": "Monotonically increasing revision number starting at 1."
+        },
+        "isArchived": {
+          "type": "boolean",
+          "description": "Whether the record is archived for long-term retention."
+        },
+        "isDeleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag preserving permanent recoverability."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the record owner."
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified email of the creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "code",
+        "type",
+        "status",
+        "priority",
+        "title",
+        "summary",
+        "body",
+        "category",
+        "tags",
+        "projectId",
+        "parentId",
+        "relatedIds",
+        "sourceModule",
+        "sourceRef",
+        "startedAt",
+        "dueDate",
+        "completedAt",
+        "fileName",
+        "fileMimeType",
+        "fileSize",
+        "fileStoragePath",
+        "fileDownloadUrl",
+        "version",
+        "isArchived",
+        "isDeleted",
+        "ownerId",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkVersion": {
+      "title": "WorkVersion",
+      "description": "Immutable historical version snapshot stored under a WorkItem whenever it is created, modified, archived, soft-deleted, or restored.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "number"
+        },
+        "changeType": {
+          "type": "string",
+          "enum": ["created", "updated", "status_changed", "archived", "unarchived", "soft_deleted", "restored", "version_restored", "attachment_updated", "linked"]
+        },
+        "changeSummary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "changedFields": {
+          "type": "array"
+        },
+        "snapshotTitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "snapshotSummary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "snapshotBody": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "snapshotStatus": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "completed", "blocked", "archived"]
+        },
+        "snapshotPriority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "snapshotCategory": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "snapshotTags": {
+          "type": "array"
+        },
+        "snapshotProjectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "snapshotParentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "snapshotDueDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "itemId",
+        "version",
+        "changeType",
+        "changeSummary",
+        "changedFields",
+        "snapshotTitle",
+        "snapshotSummary",
+        "snapshotBody",
+        "snapshotStatus",
+        "snapshotPriority",
+        "snapshotCategory",
+        "snapshotTags",
+        "snapshotProjectId",
+        "snapshotParentId",
+        "snapshotDueDate",
+        "ownerId",
+        "createdByEmail",
+        "createdAt"
+      ]
+    },
+    "WorkTimelineEvent": {
+      "title": "WorkTimelineEvent",
+      "description": "Immutable global chronological event entry written atomically alongside every WorkItem mutation.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "itemType": {
+          "type": "string",
+          "enum": [
+            "project",
+            "subproject",
+            "task",
+            "subtask",
+            "activity",
+            "note",
+            "instruction",
+            "decision",
+            "meeting",
+            "documentation",
+            "document",
+            "report",
+            "issue",
+            "followup",
+            "deadline",
+            "communication"
+          ]
+        },
+        "itemTitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["created", "updated", "status_changed", "archived", "unarchived", "soft_deleted", "restored", "version_restored", "attachment_updated", "linked"]
+        },
+        "eventSummary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "version": {
+          "type": "number"
+        },
+        "eventDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "itemId",
+        "itemCode",
+        "itemType",
+        "itemTitle",
+        "projectId",
+        "eventType",
+        "eventSummary",
+        "version",
+        "eventDate",
+        "ownerId",
+        "createdByEmail",
+        "createdAt"
+      ]
+    },
+    "WorkBackupLog": {
+      "title": "WorkBackupLog",
+      "description": "Metadata entry for manual and scheduled daily cloud backups of the Universal Work Database.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": ["manual", "auto_daily", "pre_restore"]
+        },
+        "recordCount": {
+          "type": "number"
+        },
+        "activeCount": {
+          "type": "number"
+        },
+        "archivedCount": {
+          "type": "number"
+        },
+        "deletedCount": {
+          "type": "number"
+        },
+        "backupDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "label",
+        "triggerType",
+        "recordCount",
+        "activeCount",
+        "archivedCount",
+        "deletedCount",
+        "backupDate",
+        "storagePath",
+        "notes",
+        "ownerId",
+        "createdByEmail",
+        "createdAt"
+      ]
+    },
+    "WorkAiSummary": {
+      "title": "WorkAiSummary",
+      "description": "Saved AI-generated daily, weekly, or project progress summary approved for archive storage.",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": ["daily", "weekly", "project", "custom"]
+        },
+        "scopeRef": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "recordCount": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "scope",
+        "scopeRef",
+        "title",
+        "content",
+        "recordCount",
+        "ownerId",
+        "createdByEmail",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/work_items/{itemId}": {
+      "schema": { "$ref": "#/entities/WorkItem" },
+      "description": "Single centralized collection storing every work record with soft-delete and version tracking."
+    },
+    "/work_items/{itemId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/WorkVersion" },
+      "description": "Immutable historical version snapshots for each WorkItem."
+    },
+    "/work_timeline/{eventId}": {
+      "schema": { "$ref": "#/entities/WorkTimelineEvent" },
+      "description": "Immutable global chronological timeline written atomically with each WorkItem change."
+    },
+    "/work_backups/{backupId}": {
+      "schema": { "$ref": "#/entities/WorkBackupLog" },
+      "description": "Catalog of manual, scheduled daily, and pre-restore archive backup snapshots."
+    },
+    "/work_ai_summaries/{summaryId}": {
+      "schema": { "$ref": "#/entities/WorkAiSummary" },
+      "description": "User-approved AI-generated daily, weekly, and project progress summaries."
+    }
+  }
+}

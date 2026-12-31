@@ -1,0 +1,6 @@
+{
+  "name": "Transport Systems — Fleet Safety & DOT Compliance",
+  "description": "Fleet safety, daily HOS/ELD/DVIR logbook auditing, DOT compliance review, yard overstay monitoring, and Gmail-connected driver document expiry tracking for Transport Systems LLC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

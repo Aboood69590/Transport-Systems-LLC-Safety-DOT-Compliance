@@ -1,0 +1,17 @@
+node_modules/
+.git/
+.backups/
+.aistudio/
+data/
+dist/
+dist-server/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.tmp.*
+*.bak
+RAILWAY_DEPLOYMENT_READINESS_REPORT.md
+security_spec.md
+eslint.config.mjs
